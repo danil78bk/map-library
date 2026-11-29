@@ -33,7 +33,23 @@
       "Import": "To world",
       "Delete": "Delete from library",
       "Loose": "no metadata",
-      "Empty": "The library is empty. Save a scene from its context menu in the Scenes tab."
+      "Empty": "The library is empty. Save a scene from its context menu in the Scenes tab, or create a folder.",
+      "EmptyFolder": "Empty"
+    },
+    "Folder": {
+      "Root": "— No folder —",
+      "RootName": "library root",
+      "CreateTitle": "New folder",
+      "Create": "Create",
+      "EditTitle": "Folder: {name}",
+      "Name": "Name",
+      "Parent": "Inside folder",
+      "NewSub": "New subfolder",
+      "Rename": "Rename / move",
+      "Delete": "Delete folder",
+      "DeleteEmpty": "Delete empty folder \"{name}\"?",
+      "DeleteMove": "Folder \"{name}\" contains maps or subfolders ({count}). They will move to \"{parent}\". Delete the folder?",
+      "TooDeep": "Nested too deep: Foundry allows at most {max} folder levels, and the last level is used by map folders."
     },
     "Context": { "Save": "Save to Map Library" },
     "ChoosePack": {
@@ -51,7 +67,8 @@
       "Title": "Map title",
       "Variant": "Variant",
       "Collection": "Folder",
-      "CollectionPlaceholder": "e.g. Curse of the Lighthouse",
+      "NewFolder": "New subfolder",
+      "NewFolderPlaceholder": "Optional — created inside the selected folder",
       "Tags": "Tags (comma separated)",
       "TagsPlaceholder": "forest, road, night",
       "Notes": "Notes",

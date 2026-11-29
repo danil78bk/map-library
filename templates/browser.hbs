@@ -7,10 +7,10 @@
   {{else}}
     <header class="ml-toolbar">
       <input type="search" name="search" value="{{filter.text}}" placeholder="{{localize 'MAPLIB.Browser.Search'}}">
-      <select name="collection">
+      <select name="folder">
         <option value="">{{localize "MAPLIB.Browser.AllCollections"}}</option>
-        {{#each collectionOptions}}
-          <option value="{{value}}" {{#if (eq value ../filter.collection)}}selected{{/if}}>{{label}}</option>
+        {{#each folderOptions}}
+          <option value="{{value}}" {{#if (eq value ../filter.folder)}}selected{{/if}}>{{label}}</option>
         {{/each}}
       </select>
       <select name="tag">
@@ -21,6 +21,7 @@
               data-tooltip="{{localize 'MAPLIB.Browser.SaveCurrentHint'}}">
         <i class="fa-solid fa-floppy-disk"></i> {{localize "MAPLIB.Browser.SaveCurrent"}}
       </button>
+      <button type="button" class="icon" data-action="newFolder" data-tooltip="{{localize 'MAPLIB.Folder.CreateTitle'}}"><i class="fa-solid fa-folder-plus"></i></button>
       <button type="button" class="icon" data-action="refresh" data-tooltip="{{localize 'MAPLIB.Browser.Refresh'}}"><i class="fa-solid fa-rotate"></i></button>
       <button type="button" class="icon" data-action="exportJson" data-tooltip="{{localize 'MAPLIB.Browser.Export'}}"><i class="fa-solid fa-file-export"></i></button>
       <button type="button" class="icon" data-action="importJson" data-tooltip="{{localize 'MAPLIB.Browser.ImportJson'}}"><i class="fa-solid fa-file-import"></i></button>
@@ -32,13 +33,23 @@
     </p>
 
     <div class="ml-list">
-      {{#each groups}}
-        <section class="ml-group {{#if collapsed}}collapsed{{/if}} {{#if none}}none{{/if}}" data-collection="{{key}}">
+      {{#each rows}}
+        <section class="ml-group {{#if collapsed}}collapsed{{/if}} {{#if root}}root{{/if}}"
+                 data-folder-id="{{id}}" data-ancestors="{{ancestors}}" style="--depth: {{depth}}">
           <h2 class="ml-group-header" data-action="toggleGroup">
             <i class="ml-chevron fa-solid fa-chevron-down"></i>
-            <i class="fa-solid {{#if none}}fa-folder-minus{{else}}fa-folder-open{{/if}}"></i>
+            <i class="fa-solid {{#if root}}fa-folder-minus{{else}}fa-folder-open{{/if}}"></i>
             <span class="ml-group-name">{{name}}</span>
             <span class="ml-group-count">{{maps.length}}</span>
+            {{#unless root}}
+              <span class="ml-group-actions">
+                {{#if canAddSub}}
+                  <button type="button" class="icon" data-action="newFolder" data-tooltip="{{localize 'MAPLIB.Folder.NewSub'}}"><i class="fa-solid fa-folder-plus"></i></button>
+                {{/if}}
+                <button type="button" class="icon" data-action="editFolder" data-tooltip="{{localize 'MAPLIB.Folder.Rename'}}"><i class="fa-solid fa-pen"></i></button>
+                <button type="button" class="icon" data-action="deleteFolder" data-tooltip="{{localize 'MAPLIB.Folder.Delete'}}"><i class="fa-solid fa-trash"></i></button>
+              </span>
+            {{/unless}}
           </h2>
           <div class="ml-group-body">
             {{#each maps}}
@@ -76,6 +87,8 @@
                   </div>
                 </div>
               </article>
+            {{else}}
+              {{#unless hasChildren}}<p class="ml-folder-empty">{{localize "MAPLIB.Browser.EmptyFolder"}}</p>{{/unless}}
             {{/each}}
           </div>
         </section>

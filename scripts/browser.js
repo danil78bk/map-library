@@ -1,12 +1,13 @@
 import {
-  MODULE_ID, VARIANTS, variantLabel, ensureLibraryPack, listMaps, collectionsOf, importFromLibrary,
+  MODULE_ID, VARIANTS, variantLabel, ensureLibraryPack, listMaps, importFromLibrary,
   deleteFromLibrary, exportLibraryJSON, importLibraryJSON, saveSceneDialog, editMapDialog
 } from "./library.js";
+import { folderTree, canHold, createFolderDialog, editFolderDialog, deleteFolderDialog } from "./folders.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
-/** Значение фильтра «Без папки». */
-const NO_COLLECTION = "__none__";
+/** Группа «Без папки» (карты в корне компендиума). */
+const ROOT = "__root__";
 
 export class MapLibraryBrowser extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
@@ -20,6 +21,9 @@ export class MapLibraryBrowser extends HandlebarsApplicationMixin(ApplicationV2)
       delete: MapLibraryBrowser.#onDelete,
       edit: MapLibraryBrowser.#onEdit,
       toggleGroup: MapLibraryBrowser.#onToggleGroup,
+      newFolder: MapLibraryBrowser.#onNewFolder,
+      editFolder: MapLibraryBrowser.#onEditFolder,
+      deleteFolder: MapLibraryBrowser.#onDeleteFolder,
       saveCurrent: MapLibraryBrowser.#onSaveCurrent,
       refresh: MapLibraryBrowser.#onRefresh,
       choosePack: MapLibraryBrowser.#onChoosePack,
@@ -34,8 +38,8 @@ export class MapLibraryBrowser extends HandlebarsApplicationMixin(ApplicationV2)
 
   /** @type {CompendiumCollection|null} */
   pack = null;
-  #filter = { text: "", tag: "", collection: "" };
-  /** Свёрнутые группы (по названию папки). */
+  #filter = { text: "", tag: "", folder: "" };
+  /** Свёрнутые папки (id). */
   #collapsed = new Set();
 
   async _prepareContext(options) {
@@ -44,13 +48,14 @@ export class MapLibraryBrowser extends HandlebarsApplicationMixin(ApplicationV2)
     if (!this.pack) return { ...context, noPack: true };
 
     const maps = await listMaps(this.pack);
-    const collections = collectionsOf(maps);
-    if (this.#filter.collection && this.#filter.collection !== NO_COLLECTION
-        && !collections.includes(this.#filter.collection)) this.#filter.collection = "";
+    const tree = folderTree(this.pack);
+    if (this.#filter.folder && this.#filter.folder !== ROOT && !tree.nodes.has(this.#filter.folder)) {
+      this.#filter.folder = "";
+    }
 
     const toCard = m => ({
       ...m,
-      search: `${m.title} ${m.collection} ${m.tags.join(" ")} ${m.notes}`.toLowerCase(),
+      search: `${m.title} ${m.tags.join(" ")} ${m.notes}`.toLowerCase(),
       slots: VARIANTS.map(v => ({
         key: v,
         label: variantLabel(v),
@@ -59,14 +64,26 @@ export class MapLibraryBrowser extends HandlebarsApplicationMixin(ApplicationV2)
       }))
     });
 
-    // Группы: сначала папки по алфавиту, «Без папки» — в конце.
-    const groups = collections.map(name => ({ key: name, name, maps: [] }));
-    const loose = { key: NO_COLLECTION, name: game.i18n.localize("MAPLIB.Browser.NoCollection"), maps: [], none: true };
-    const byKey = new Map(groups.map(g => [g.key, g]));
-    for (const m of maps) (byKey.get(m.collection) ?? loose).maps.push(toCard(m));
-    if (loose.maps.length) groups.push(loose);
-    for (const g of groups) g.collapsed = this.#collapsed.has(g.key);
+    // Плоский список строк в порядке обхода дерева; вложенность — через depth и ancestors.
+    const rows = tree.list.map(n => ({
+      id: n.id,
+      name: n.name,
+      depth: n.depth,
+      ancestors: n.ancestors.join(" "),
+      canAddSub: canHold(n, 2),
+      hasChildren: n.children.length > 0,
+      collapsed: this.#collapsed.has(n.id),
+      maps: []
+    }));
+    const rowById = new Map(rows.map(r => [r.id, r]));
+    const rootRow = {
+      id: ROOT, name: game.i18n.localize("MAPLIB.Browser.NoCollection"), depth: 0, ancestors: "",
+      root: true, collapsed: this.#collapsed.has(ROOT), maps: []
+    };
+    for (const m of maps) (rowById.get(m.folderId) ?? rootRow).maps.push(toCard(m));
+    if (rootRow.maps.length) rows.push(rootRow);
 
+    const pad = d => "   ".repeat(d);
     return {
       ...context,
       packLabel: this.pack.metadata.label,
@@ -75,12 +92,12 @@ export class MapLibraryBrowser extends HandlebarsApplicationMixin(ApplicationV2)
       hasScene: !!canvas?.scene,
       filter: this.#filter,
       allTags: [...new Set(maps.flatMap(m => m.tags))].sort(),
-      collectionOptions: [
-        ...collections.map(c => ({ value: c, label: c })),
-        ...(loose.maps.length ? [{ value: NO_COLLECTION, label: loose.name }] : [])
+      folderOptions: [
+        ...tree.list.map(n => ({ value: n.id, label: `${pad(n.depth)}${n.name}` })),
+        ...(rootRow.maps.length ? [{ value: ROOT, label: rootRow.name }] : [])
       ],
-      groups,
-      empty: !maps.length
+      rows,
+      empty: !rows.length
     };
   }
 
@@ -89,30 +106,55 @@ export class MapLibraryBrowser extends HandlebarsApplicationMixin(ApplicationV2)
     const el = this.element;
     const search = el.querySelector("input[name=search]");
     search?.addEventListener("input", () => { this.#filter.text = search.value; this.#applyFilter(); });
-    for (const name of ["tag", "collection"]) {
+    for (const name of ["tag", "folder"]) {
       const select = el.querySelector(`select[name=${name}]`);
       select?.addEventListener("change", () => { this.#filter[name] = select.value; this.#applyFilter(); });
     }
     this.#applyFilter();
   }
 
-  /** Фильтрация без перерисовки, чтобы не терять фокус в поле поиска. */
+  /**
+   * Показ/скрытие без перерисовки (чтобы не терять фокус в поиске).
+   * - фильтр папки: выбранная папка и всё, что внутри неё;
+   * - поиск/тег: скрываются карты не подходящие, и папки, в поддереве которых ничего не нашлось;
+   * - свёрнутая папка прячет все вложенные строки.
+   */
   #applyFilter() {
-    const { text: rawText, tag, collection } = this.#filter;
-    const text = rawText.trim().toLowerCase();
-    for (const group of this.element.querySelectorAll(".ml-group")) {
-      const groupOk = !collection || group.dataset.collection === collection;
+    const { tag, folder } = this.#filter;
+    const text = this.#filter.text.trim().toLowerCase();
+    const searching = !!(text || tag);
+    const rows = [...this.element.querySelectorAll(".ml-group")];
+    const ancestorsOf = row => (row.dataset.ancestors ? row.dataset.ancestors.split(" ") : []);
+
+    // 1. Карточки и количество видимых карт в каждой строке.
+    const own = new Map();
+    for (const row of rows) {
       let visible = 0;
-      for (const card of group.querySelectorAll(".ml-card")) {
-        const ok = groupOk
-          && (!text || card.dataset.search.includes(text))
+      for (const card of row.querySelectorAll(".ml-card")) {
+        const ok = (!text || card.dataset.search.includes(text))
           && (!tag || card.dataset.tags.split("|").includes(tag));
         card.hidden = !ok;
         if (ok) visible++;
       }
-      group.hidden = visible === 0;
-      const count = group.querySelector(".ml-group-count");
-      if (count) count.textContent = String(visible);
+      own.set(row.dataset.folderId, visible);
+    }
+
+    // 2. Сумма по поддереву (строка + все потомки).
+    const total = new Map(own);
+    for (const row of rows) {
+      for (const a of ancestorsOf(row)) total.set(a, (total.get(a) ?? 0) + own.get(row.dataset.folderId));
+    }
+
+    // 3. Видимость строк.
+    for (const row of rows) {
+      const id = row.dataset.folderId;
+      const ancestors = ancestorsOf(row);
+      const inFolder = !folder || id === folder || ancestors.includes(folder);
+      const matches = !searching || total.get(id) > 0;
+      const underCollapsed = ancestors.some(a => this.#collapsed.has(a));
+      row.hidden = !(inFolder && matches) || underCollapsed;
+      const count = row.querySelector(".ml-group-count");
+      if (count) count.textContent = String(total.get(id) ?? 0);
     }
   }
 
@@ -130,11 +172,27 @@ export class MapLibraryBrowser extends HandlebarsApplicationMixin(ApplicationV2)
   }
 
   static #onToggleGroup(_event, target) {
-    const group = target.closest(".ml-group");
-    const key = group.dataset.collection;
-    const collapsed = group.classList.toggle("collapsed");
-    if (collapsed) this.#collapsed.add(key);
-    else this.#collapsed.delete(key);
+    const row = target.closest(".ml-group");
+    const id = row.dataset.folderId;
+    if (row.classList.toggle("collapsed")) this.#collapsed.add(id);
+    else this.#collapsed.delete(id);
+    this.#applyFilter();
+  }
+
+  static async #onNewFolder(_event, target) {
+    const parentId = target.closest(".ml-group")?.dataset.folderId;
+    if (await createFolderDialog(this.pack, parentId && parentId !== ROOT ? parentId : null)) {
+      if (parentId) this.#collapsed.delete(parentId);
+      this.render();
+    }
+  }
+
+  static async #onEditFolder(_event, target) {
+    if (await editFolderDialog(this.pack, target.closest(".ml-group").dataset.folderId)) this.render();
+  }
+
+  static async #onDeleteFolder(_event, target) {
+    if (await deleteFolderDialog(this.pack, target.closest(".ml-group").dataset.folderId)) this.render();
   }
 
   static async #onSaveCurrent() {

@@ -1,12 +1,16 @@
-export const MODULE_ID = "map-library";
+import { MODULE_ID, DialogV2, t, esc, readForm, ensureUnlocked, pickFile } from "./util.js";
+import {
+  folderTree, folderOptionsHTML, userFolderOf, ensureMapFolder, removeEmptyMapFolder,
+  resolveFolderChoice, worldFolderFor
+} from "./folders.js";
+
+export { MODULE_ID };
 
 /** Три вида карты. Порядок = порядок колонок в браузере. */
 export const VARIANTS = ["source", "merged", "ready"];
 
 const INDEX_FIELDS = [`flags.${MODULE_ID}`, "background.src", "thumb", "folder", "width", "height"];
 
-const { DialogV2 } = foundry.applications.api;
-const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 export const variantLabel = v => t(`MAPLIB.Variant.${v}`);
 
 /* ================================================================== */
@@ -52,7 +56,7 @@ async function choosePackDialog(candidates) {
   const options = candidates
     .map(p => {
       const sel = p.collection === current ? "selected" : "";
-      return `<option value="${p.collection}" ${sel}>${p.metadata.label} (${p.collection})</option>`;
+      return `<option value="${p.collection}" ${sel}>${esc(p.metadata.label)} (${p.collection})</option>`;
     })
     .join("");
   const result = await DialogV2.prompt({
@@ -65,29 +69,18 @@ async function choosePackDialog(candidates) {
   return result?.pack ? game.packs.get(result.pack) : null;
 }
 
-/** Модульные компендиумы по умолчанию заблокированы — предложить разблокировать. */
-async function ensureUnlocked(pack) {
-  if (!pack.locked) return true;
-  const ok = await DialogV2.confirm({
-    window: { title: t("MAPLIB.Unlock.Title") },
-    content: `<p>${t("MAPLIB.Unlock.Content", { pack: pack.metadata.label })}</p>`,
-    rejectClose: false
-  });
-  if (!ok) return false;
-  await pack.configure({ locked: false });
-  return true;
-}
-
 /* ================================================================== */
 /*  Чтение библиотеки                                                 */
 /* ================================================================== */
 
 /**
  * Сгруппировать содержимое компендиума по картам.
- * @returns {Promise<Array<{mapId,title,tags,notes,thumb,updatedAt,variants:Object,loose:boolean}>>}
+ * folderId карты берётся из структуры компендиума (родитель папки карты).
+ * @returns {Promise<Array<{mapId,title,folderId,tags,notes,thumb,updatedAt,variants:Object,loose:boolean}>>}
  */
 export async function listMaps(pack) {
   const index = await pack.getIndex({ fields: INDEX_FIELDS });
+  const tree = folderTree(pack);
   const maps = new Map();
 
   for (const entry of index) {
@@ -98,13 +91,13 @@ export async function listMaps(pack) {
 
     let map = maps.get(mapId);
     if (!map) {
-      map = { mapId, title: f.title ?? entry.name, collection: "", tags: new Set(), notes: "",
+      map = { mapId, title: f.title ?? entry.name, folderId: null, tags: new Set(), notes: "",
               thumb: null, updatedAt: 0, variants: {}, loose: !f.mapId };
       maps.set(mapId, map);
     }
+    map.folderId ??= userFolderOf(pack, tree, entry.folder);
     (f.tags ?? []).forEach(tag => map.tags.add(tag));
     if (f.notes) map.notes = f.notes;
-    if (f.collection) map.collection = f.collection;
     map.variants[variant] = {
       id: entry._id,
       name: entry.name,
@@ -124,21 +117,19 @@ export async function listMaps(pack) {
   return [...maps.values()].sort((a, b) => a.title.localeCompare(b.title));
 }
 
-/** Список названий папок (ваншотов), уже используемых в библиотеке. */
-export function collectionsOf(maps) {
-  return [...new Set(maps.map(m => m.collection).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-}
+/* ================================================================== */
+/*  Диалоги карты                                                     */
+/* ================================================================== */
 
-/** Поля «название / папка / теги / заметки» — общие для диалогов сохранения и редактирования. */
-function metaFieldsHTML({ title = "", collection = "", tags = [], notes = "" }, collections) {
-  const listId = `maplib-collections-${foundry.utils.randomID()}`;
+/** Поля «название / папка / новая подпапка / теги / заметки» — общие для сохранения и редактирования. */
+function metaFieldsHTML({ title = "", folderId = null, tags = [], notes = "" }, tree) {
   return `
     <div class="form-group"><label>${t("MAPLIB.Save.Title")}</label>
       <input type="text" name="title" value="${esc(title)}"></div>
     <div class="form-group"><label>${t("MAPLIB.Save.Collection")}</label>
-      <input type="text" name="collection" value="${esc(collection)}" list="${listId}"
-             placeholder="${esc(t("MAPLIB.Save.CollectionPlaceholder"))}">
-      <datalist id="${listId}">${collections.map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist></div>
+      <select name="folderId">${folderOptionsHTML(tree, folderId, { levels: 1 })}</select></div>
+    <div class="form-group"><label>${t("MAPLIB.Save.NewFolder")}</label>
+      <input type="text" name="newFolder" placeholder="${esc(t("MAPLIB.Save.NewFolderPlaceholder"))}"></div>
     <div class="form-group"><label>${t("MAPLIB.Save.Tags")}</label>
       <input type="text" name="tags" value="${esc(tags.join(", "))}" placeholder="${esc(t("MAPLIB.Save.TagsPlaceholder"))}"></div>
     <div class="form-group stacked"><label>${t("MAPLIB.Save.Notes")}</label>
@@ -148,15 +139,10 @@ function metaFieldsHTML({ title = "", collection = "", tags = [], notes = "" }, 
 function parseMeta(data, fallbackTitle) {
   return {
     title: String(data.title || fallbackTitle || "").trim(),
-    collection: String(data.collection ?? "").trim(),
     tags: String(data.tags ?? "").split(",").map(s => s.trim()).filter(Boolean),
     notes: data.notes ?? ""
   };
 }
-
-/* ================================================================== */
-/*  Сохранение сцены в библиотеку                                     */
-/* ================================================================== */
 
 /** Диалог «Сохранить в библиотеку» для сцены мира. */
 export async function saveSceneDialog(scene) {
@@ -165,6 +151,7 @@ export async function saveSceneDialog(scene) {
   if (!pack) return;
 
   const maps = (await listMaps(pack)).filter(m => !m.loose);
+  const tree = folderTree(pack);
   const f = scene.flags?.[MODULE_ID] ?? {};
   const knownMap = maps.find(m => m.mapId === f.mapId);
 
@@ -176,16 +163,16 @@ export async function saveSceneDialog(scene) {
     .map(v => `<option value="${v}" ${v === guessVariant ? "selected" : ""}>${variantLabel(v)}</option>`)
     .join("");
 
-  // Папка по умолчанию: из прошлого сохранения, иначе — папка сцены в этом мире.
-  const worldFolderName = game.settings.get(MODULE_ID, "worldFolder");
-  const sceneFolder = scene.folder?.name && scene.folder.name !== worldFolderName ? scene.folder.name : "";
+  // Папка по умолчанию для новой карты: прошлый выбор, иначе папка библиотеки
+  // с тем же названием, что и папка сцены в этом мире.
+  const lastFolder = tree.nodes.has(f.folderId) ? f.folderId : null;
+  const sameName = scene.folder?.name ? tree.list.find(n => n.name === scene.folder.name)?.id ?? null : null;
   const metaFor = map => ({
     title: map?.title ?? f.title ?? scene.name,
-    collection: map?.collection || f.collection || sceneFolder,
+    folderId: map ? map.folderId : (lastFolder ?? sameName),
     tags: map?.tags ?? f.tags ?? [],
     notes: map?.notes ?? f.notes ?? ""
   });
-  const meta = metaFor(knownMap);
 
   // При выборе другой карты в списке подставляем её название/папку/теги/заметки.
   const onRender = (_event, dialog) => {
@@ -195,7 +182,7 @@ export async function saveSceneDialog(scene) {
       const m = metaFor(maps.find(x => x.mapId === select.value));
       const els = select.form.elements;
       els.title.value = m.title;
-      els.collection.value = m.collection;
+      els.folderId.value = m.folderId ?? "";
       els.tags.value = m.tags.join(", ");
       els.notes.value = m.notes;
     });
@@ -205,7 +192,7 @@ export async function saveSceneDialog(scene) {
     <div class="map-library-save">
       <div class="form-group"><label>${t("MAPLIB.Save.Map")}</label><select name="mapId">${mapOptions}</select></div>
       <div class="form-group"><label>${t("MAPLIB.Save.Variant")}</label><select name="variant">${variantOptions}</select></div>
-      ${metaFieldsHTML(meta, collectionsOf(maps))}
+      ${metaFieldsHTML(metaFor(knownMap), tree)}
       <p class="hint">${t("MAPLIB.Save.Hint")}</p>
     </div>`;
 
@@ -217,13 +204,16 @@ export async function saveSceneDialog(scene) {
     render: onRender,
     rejectClose: false
   });
-  if (!data) return;
+  if (!data || !(await ensureUnlocked(pack))) return;
 
+  const folderId = await resolveFolderChoice(pack, data);
+  if (folderId === false) return;
   const existingMap = maps.find(m => m.mapId === data.mapId);
   return saveSceneToLibrary(scene, {
     pack,
     mapId: data.mapId || null,
     variant: data.variant,
+    folderId,
     ...parseMeta(data, existingMap?.title ?? scene.name)
   });
 }
@@ -237,12 +227,14 @@ export async function editMapDialog(pack, mapId) {
   const data = await DialogV2.prompt({
     window: { title: t("MAPLIB.Edit.WindowTitle", { title: map.title }), icon: "fa-solid fa-pen" },
     position: { width: 480 },
-    content: `<div class="map-library-save">${metaFieldsHTML(map, collectionsOf(maps))}</div>`,
+    content: `<div class="map-library-save">${metaFieldsHTML(map, folderTree(pack))}</div>`,
     ok: { label: t("MAPLIB.Save.Button"), icon: "fa-solid fa-floppy-disk", callback: (_e, b) => readForm(b.form) },
     rejectClose: false
   });
   if (!data || !(await ensureUnlocked(pack))) return false;
   const meta = parseMeta(data, map.title);
+  const folderId = await resolveFolderChoice(pack, data);
+  if (folderId === false) return false;
 
   // Сцена без метаданных (положена в компендиум руками) — превращаем её в полноценную карту.
   let id = mapId;
@@ -255,7 +247,7 @@ export async function editMapDialog(pack, mapId) {
     );
   }
 
-  const folder = await getOrCreateMapFolder(pack, id, meta.title, meta.collection);
+  const folder = await ensureMapFolder(pack, id, meta.title, folderId);
   await syncMapMeta(pack, id, meta, { folderId: folder?.id });
   ui.notifications.info(t("MAPLIB.Edit.Done", { title: meta.title }));
   return true;
@@ -270,11 +262,16 @@ function guessVariantFromScene(scene) {
   return flattened ? "merged" : "source";
 }
 
+/* ================================================================== */
+/*  Сохранение сцены в библиотеку                                     */
+/* ================================================================== */
+
 /**
  * Сохранить (или перезаписать) вариант карты в библиотеке.
  * Если вариант с таким mapId уже есть — создаётся новая запись, старая удаляется.
+ * @param {string|null} folderId  папка библиотеки, в которую положить карту (null = корень)
  */
-export async function saveSceneToLibrary(scene, { pack, mapId, title, variant, collection = "", tags = [], notes = "" }) {
+export async function saveSceneToLibrary(scene, { pack, mapId, title, variant, folderId = null, tags = [], notes = "" }) {
   pack ??= await ensureLibraryPack();
   if (!pack || !(await ensureUnlocked(pack))) return null;
 
@@ -288,15 +285,15 @@ export async function saveSceneToLibrary(scene, { pack, mapId, title, variant, c
 
   ui.notifications.info(t("MAPLIB.Save.Progress", { title, variant: variantLabel(variant) }));
 
-  const folder = await getOrCreateMapFolder(pack, mapId, title, collection);
+  const mapFolder = await ensureMapFolder(pack, mapId, title, folderId);
   const data = scene.toCompendium(pack, { clearFolder: true, clearOwnership: true, clearState: true });
   data.name = `${title} — ${variantLabel(variant)}`;
-  data.folder = folder?.id ?? null;
+  data.folder = mapFolder?.id ?? null;
   data.active = false;
 
   const thumb = await makeThumbnail(scene);
   foundry.utils.setProperty(data, `flags.${MODULE_ID}`, {
-    mapId, title, variant, collection, tags, notes,
+    mapId, title, variant, tags, notes,
     version: (prevFlags?.version ?? 0) + 1,
     updatedAt: Date.now(),
     sourceWorld: game.world.id,
@@ -308,17 +305,17 @@ export async function saveSceneToLibrary(scene, { pack, mapId, title, variant, c
   const created = await Scene.implementation.create(data, { pack: pack.collection });
   if (previous) await (await pack.getDocument(previous._id))?.delete();
 
-  // Обновляем метаданные карты (название/папка/теги/заметки) у остальных вариантов.
-  await syncMapMeta(pack, mapId, { title, collection, tags, notes }, { skipId: created.id });
+  // Обновляем метаданные карты (название/теги/заметки) у остальных вариантов.
+  await syncMapMeta(pack, mapId, { title, tags, notes }, { skipId: created.id });
 
   // Помечаем исходную сцену мира, чтобы при следующем сохранении всё подставилось само.
-  await scene.update({ [`flags.${MODULE_ID}`]: { mapId, title, variant, collection, tags, notes } });
+  await scene.update({ [`flags.${MODULE_ID}`]: { mapId, title, variant, folderId, tags, notes } });
 
   ui.notifications.info(t("MAPLIB.Save.Done", { title, variant: variantLabel(variant) }));
   return created;
 }
 
-async function syncMapMeta(pack, mapId, { title, collection, tags, notes }, { skipId = null, folderId } = {}) {
+async function syncMapMeta(pack, mapId, { title, tags, notes }, { skipId = null, folderId } = {}) {
   const index = await pack.getIndex({ fields: INDEX_FIELDS });
   const updates = index
     .filter(e => e._id !== skipId && foundry.utils.getProperty(e, `flags.${MODULE_ID}.mapId`) === mapId)
@@ -328,7 +325,6 @@ async function syncMapMeta(pack, mapId, { title, collection, tags, notes }, { sk
         _id: e._id,
         name: `${title} — ${variantLabel(v)}`,
         [`flags.${MODULE_ID}.title`]: title,
-        [`flags.${MODULE_ID}.collection`]: collection,
         [`flags.${MODULE_ID}.tags`]: tags,
         [`flags.${MODULE_ID}.notes`]: notes
       };
@@ -336,52 +332,6 @@ async function syncMapMeta(pack, mapId, { title, collection, tags, notes }, { sk
       return update;
     });
   if (updates.length) await Scene.implementation.updateDocuments(updates, { pack: pack.collection });
-}
-
-/**
- * Структура компендиума:  Папка ваншота (необязательно) → Папка карты → сцены-варианты.
- * Создаёт/переименовывает/перемещает папку карты и убирает опустевшие папки ваншотов.
- */
-async function getOrCreateMapFolder(pack, mapId, title, collection) {
-  if (!pack.folders) return null; // очень старые версии без папок в компендиумах
-  const parent = await getOrCreateCollectionFolder(pack, collection);
-  const parentId = parent?.id ?? null;
-
-  let folder = pack.folders.find(f => f.flags?.[MODULE_ID]?.mapId === mapId);
-  if (folder) {
-    const changes = {};
-    if (folder.name !== title) changes.name = title;
-    if ((folder._source.folder ?? null) !== parentId) changes.folder = parentId;
-    if (Object.keys(changes).length) await folder.update(changes);
-  } else {
-    folder = await Folder.implementation.create(
-      { name: title, type: "Scene", folder: parentId, flags: { [MODULE_ID]: { mapId } } },
-      { pack: pack.collection }
-    );
-  }
-  await pruneCollectionFolders(pack);
-  return folder;
-}
-
-async function getOrCreateCollectionFolder(pack, name) {
-  name = name?.trim();
-  if (!name) return null;
-  return pack.folders.find(f => f.flags?.[MODULE_ID]?.collection && f.name === name)
-    ?? Folder.implementation.create(
-      { name, type: "Scene", flags: { [MODULE_ID]: { collection: true } } },
-      { pack: pack.collection }
-    );
-}
-
-/** Удалить папки ваншотов, в которых не осталось ни карт, ни сцен. */
-async function pruneCollectionFolders(pack) {
-  const index = await pack.getIndex({ fields: INDEX_FIELDS });
-  const empty = pack.folders.filter(f =>
-    f.flags?.[MODULE_ID]?.collection
-    && !pack.folders.some(c => c._source.folder === f.id)
-    && !index.some(e => e.folder === f.id)
-  );
-  for (const f of empty) await f.delete();
 }
 
 /** Маленькое превью в webp, хранится прямо во флаге (data URL) — не зависит от файлов мира. */
@@ -413,7 +363,7 @@ export async function importFromLibrary(pack, entryId, { view = true } = {}) {
   if (existing) {
     const choice = await DialogV2.wait({
       window: { title: t("MAPLIB.Import.ExistsTitle") },
-      content: `<p>${t("MAPLIB.Import.Exists", { scene: existing.name })}</p>`,
+      content: `<p>${t("MAPLIB.Import.Exists", { scene: esc(existing.name) })}</p>`,
       buttons: [
         { action: "replace", label: t("MAPLIB.Import.Replace"), icon: "fa-solid fa-rotate", default: true },
         { action: "copy", label: t("MAPLIB.Import.Copy"), icon: "fa-solid fa-copy" },
@@ -425,7 +375,12 @@ export async function importFromLibrary(pack, entryId, { view = true } = {}) {
     replace = choice === "replace";
   }
 
-  const folder = await getWorldFolder(f.collection);
+  // Путь папок библиотеки повторяется в мире: «Map Library / Кампания / Глава 1».
+  const tree = folderTree(pack);
+  const libFolderId = userFolderOf(pack, tree, source._source.folder);
+  const path = libFolderId ? tree.nodes.get(libFolderId).path : [];
+  const folder = await worldFolderFor(path);
+
   const scene = await game.scenes.importFromCompendium(pack, entryId, {
     folder: folder?.id ?? null,
     flags: { [MODULE_ID]: { ...f, thumb: null, importedVersion: f.version ?? 0 } }
@@ -442,18 +397,6 @@ export async function importFromLibrary(pack, entryId, { view = true } = {}) {
   return scene;
 }
 
-/** Папка в мире: «<настройка>/<ваншот>». Любая из частей может отсутствовать. */
-async function getWorldFolder(collection) {
-  const findOrCreate = async (name, parentId) =>
-    game.folders.find(f => f.type === "Scene" && f.name === name && (f._source.folder ?? null) === parentId)
-    ?? Folder.implementation.create({ name, type: "Scene", folder: parentId });
-
-  const rootName = game.settings.get(MODULE_ID, "worldFolder")?.trim();
-  const root = rootName ? await findOrCreate(rootName, null) : null;
-  if (!collection) return root;
-  return findOrCreate(collection, root?.id ?? null);
-}
-
 /* ================================================================== */
 /*  Удаление, бэкап                                                   */
 /* ================================================================== */
@@ -463,22 +406,14 @@ export async function deleteFromLibrary(pack, entryId) {
   if (!doc) return;
   const ok = await DialogV2.confirm({
     window: { title: t("MAPLIB.Delete.Title") },
-    content: `<p>${t("MAPLIB.Delete.Content", { scene: doc.name })}</p>`,
+    content: `<p>${t("MAPLIB.Delete.Content", { scene: esc(doc.name) })}</p>`,
     rejectClose: false
   });
   if (!ok || !(await ensureUnlocked(pack))) return;
   const folderId = doc._source.folder;
   await doc.delete();
-
-  // Убираем опустевшую папку карты и, если надо, папку ваншота.
-  const folder = folderId ? pack.folders?.get(folderId) : null;
-  if (folder?.flags?.[MODULE_ID]?.mapId) {
-    const index = await pack.getIndex({ fields: INDEX_FIELDS });
-    if (!index.some(e => e.folder === folder.id)) {
-      await folder.delete();
-      await pruneCollectionFolders(pack);
-    }
-  }
+  // Папку карты убираем, если в ней больше ничего нет. Папки пользователя не трогаем.
+  await removeEmptyMapFolder(pack, folderId);
 }
 
 /** Выгрузить весь компендиум (сцены + папки) в JSON-файл. Картинки остаются в Assets Library. */
@@ -507,41 +442,18 @@ export async function importLibraryJSON(pack) {
 
   const index = await pack.getIndex();
   const folderIds = new Set(pack.folders?.map(f => f.id) ?? []);
-  const newFolders = (payload.folders ?? []).filter(f => !folderIds.has(f._id));
+  // Родительские папки должны создаваться раньше дочерних.
+  const depthOf = (f, all) => { let d = 0; let p = f.folder; while (p && d < 10) { d++; p = all.get(p)?.folder; } return d; };
+  const allFolders = new Map((payload.folders ?? []).map(f => [f._id, f]));
+  const newFolders = [...allFolders.values()]
+    .filter(f => !folderIds.has(f._id))
+    .sort((a, b) => depthOf(a, allFolders) - depthOf(b, allFolders));
   const newScenes = (payload.scenes ?? []).filter(s => !index.has(s._id));
 
-  if (newFolders.length) await Folder.implementation.createDocuments(newFolders, { pack: pack.collection, keepId: true });
+  for (const f of newFolders) await Folder.implementation.create(f, { pack: pack.collection, keepId: true });
   if (newScenes.length) await Scene.implementation.createDocuments(newScenes, { pack: pack.collection, keepId: true });
   ui.notifications.info(t("MAPLIB.Backup.Imported", {
     scenes: newScenes.length,
     skipped: (payload.scenes?.length ?? 0) - newScenes.length
   }));
-}
-
-/* ================================================================== */
-/*  Утилиты                                                           */
-/* ================================================================== */
-
-/** Прочитать поля формы в простой объект (без зависимости от пути FormDataExtended в разных версиях). */
-export function readForm(form) {
-  const out = {};
-  for (const el of form?.elements ?? []) {
-    if (!el.name) continue;
-    out[el.name] = el.type === "checkbox" ? el.checked : el.value;
-  }
-  return out;
-}
-
-export function esc(str) {
-  return String(str ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-}
-
-function pickFile(accept) {
-  return new Promise(resolve => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = accept;
-    input.addEventListener("change", () => resolve(input.files?.[0] ?? null));
-    input.click();
-  });
 }

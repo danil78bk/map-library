@@ -1,0 +1,14 @@
+# Сборка релиза
+module.zip
+*.zip
+
+# Бэкапы библиотеки (могут быть большими и содержат данные карт)
+map-library-*.json
+
+# Системное
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+node_modules/

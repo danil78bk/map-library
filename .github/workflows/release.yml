@@ -1,0 +1,35 @@
+# Публикация GitHub Release (тег вида v0.1.0) собирает module.zip и
+# прописывает в module.json правильные manifest/download ссылки.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fill version and URLs in module.json
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          REPO="https://github.com/${GITHUB_REPOSITORY}"
+          jq --arg v "$VERSION" \
+             --arg url "$REPO" \
+             --arg m "$REPO/releases/latest/download/module.json" \
+             --arg d "$REPO/releases/download/${GITHUB_REF_NAME}/module.zip" \
+             '.version=$v | .url=$url | .manifest=$m | .download=$d' module.json > module.tmp
+          mv module.tmp module.json
+
+      - name: Zip module
+        run: zip -r module.zip module.json scripts templates styles lang README.md
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            module.json
+            module.zip

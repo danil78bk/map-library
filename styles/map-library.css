@@ -1,0 +1,50 @@
+.map-library .window-content { padding: 0; }
+.map-library .ml-root { display: flex; flex-direction: column; height: 100%; }
+
+.map-library .ml-toolbar {
+  display: flex; gap: 6px; align-items: center; padding: 8px; flex: 0 0 auto;
+  border-bottom: 1px solid var(--color-border-light-tertiary, #7a7971);
+}
+.map-library .ml-toolbar input[type=search] { flex: 1 1 auto; }
+.map-library .ml-toolbar select { flex: 0 0 160px; }
+.map-library .ml-toolbar button { flex: 0 0 auto; width: auto; white-space: nowrap; }
+.map-library .ml-toolbar button.icon { width: 32px; padding: 0; }
+
+.map-library .ml-packline { margin: 4px 10px; font-size: 0.85em; opacity: 0.8; }
+.map-library .ml-muted { opacity: 0.6; }
+
+.map-library .ml-list { flex: 1 1 auto; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.map-library .ml-card {
+  display: flex; gap: 10px; padding: 8px; border-radius: 6px;
+  border: 1px solid var(--color-border-light-tertiary, #7a7971);
+  background: rgba(0, 0, 0, 0.05);
+}
+.map-library .ml-card[hidden] { display: none; }
+
+.map-library .ml-thumb {
+  flex: 0 0 200px; height: 130px; border-radius: 4px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.25);
+}
+.map-library .ml-thumb img { width: 100%; height: 100%; object-fit: cover; border: none; }
+.map-library .ml-thumb i { font-size: 2.5em; opacity: 0.4; }
+
+.map-library .ml-info { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.map-library .ml-info h3 { margin: 0; border: none; font-size: 1.15em; }
+.map-library .ml-badge { font-size: 0.7em; padding: 1px 6px; border-radius: 8px; background: rgba(200, 120, 0, 0.35); }
+.map-library .ml-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.map-library .ml-tags span { font-size: 0.8em; padding: 0 6px; border-radius: 8px; background: rgba(100, 100, 255, 0.2); }
+.map-library .ml-notes { margin: 0; font-size: 0.85em; opacity: 0.85; white-space: pre-line; }
+
+.map-library .ml-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: auto; }
+.map-library .ml-slot { padding: 4px 6px; border-radius: 4px; background: rgba(0, 0, 0, 0.08); }
+.map-library .ml-slot.empty { opacity: 0.45; }
+.map-library .ml-slot-label { font-weight: bold; font-size: 0.85em; }
+.map-library .ml-slot-meta { font-size: 0.75em; opacity: 0.75; }
+.map-library .ml-slot-actions { display: flex; gap: 4px; margin-top: 2px; }
+.map-library .ml-slot-actions button { flex: 1 1 auto; font-size: 0.8em; line-height: 22px; padding: 0 4px; }
+.map-library .ml-slot-actions button.icon { flex: 0 0 26px; }
+
+.map-library .ml-empty { text-align: center; padding: 2em; opacity: 0.7; }
+
+#sidebar .map-library-open { flex: 1 0 100%; }
+.map-library-save .hint { font-size: 0.85em; opacity: 0.75; }

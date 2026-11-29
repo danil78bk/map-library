@@ -1,0 +1,77 @@
+{
+  "MAPLIB": {
+    "Variant": {
+      "source": "Source",
+      "merged": "Merged",
+      "ready": "Play-ready"
+    },
+    "Common": { "Select": "Select", "Cancel": "Cancel" },
+    "Settings": {
+      "WorldFolder": {
+        "Name": "Folder for imported maps",
+        "Hint": "Scenes imported from the library go into this Scenes folder. Leave empty for no folder."
+      },
+      "MakeThumbs": {
+        "Name": "Create thumbnails on save",
+        "Hint": "A small thumbnail is stored inside the library entry and does not depend on world files."
+      }
+    },
+    "Browser": {
+      "Title": "Map Library",
+      "Open": "Open library",
+      "Search": "Search title, tags, notes…",
+      "AllTags": "All tags",
+      "SaveCurrent": "Save current",
+      "SaveCurrentHint": "Save the currently viewed scene to the library",
+      "Refresh": "Refresh",
+      "Export": "Export library to JSON (backup)",
+      "ImportJson": "Import JSON backup",
+      "ChoosePack": "Choose storage compendium",
+      "Import": "To world",
+      "Delete": "Delete from library",
+      "Loose": "no metadata",
+      "Empty": "The library is empty. Save a scene from its context menu in the Scenes tab."
+    },
+    "Context": { "Save": "Save to Map Library" },
+    "ChoosePack": {
+      "Title": "Library storage",
+      "Hint": "Choose the Scene compendium that stores the library (for example a Forge shared compendium)."
+    },
+    "Unlock": {
+      "Title": "Compendium is locked",
+      "Content": "Compendium \"{pack}\" is locked for editing. Unlock it?"
+    },
+    "Save": {
+      "WindowTitle": "To library: {scene}",
+      "Map": "Map",
+      "NewMap": "➕ New map",
+      "Title": "Map title",
+      "Variant": "Variant",
+      "Tags": "Tags (comma separated)",
+      "TagsPlaceholder": "forest, road, night",
+      "Notes": "Notes",
+      "Hint": "If this map already has this variant, it is replaced by the new version (version number goes up).",
+      "Button": "Save",
+      "Progress": "Saving \"{title}\" ({variant})…",
+      "Done": "\"{title}\" ({variant}) saved to the library."
+    },
+    "Import": {
+      "ExistsTitle": "Scene already in world",
+      "Exists": "This world already has \"{scene}\" (same map and variant). What to do?",
+      "Replace": "Replace",
+      "Copy": "Create copy",
+      "Done": "Scene \"{scene}\" imported."
+    },
+    "Delete": {
+      "Title": "Delete from library",
+      "Content": "Delete \"{scene}\" from the library? Images in the Assets Library stay, but the scene entry is removed."
+    },
+    "Backup": {
+      "BadFile": "This is not a Map Library backup.",
+      "Imported": "Imported scenes: {scenes}, skipped (already present): {skipped}."
+    },
+    "Warn": {
+      "NoPack": "No Scene compendium found for the library. Create a shared compendium and enable its module in this world."
+    }
+  }
+}

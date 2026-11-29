@@ -7,6 +7,12 @@
   {{else}}
     <header class="ml-toolbar">
       <input type="search" name="search" value="{{filter.text}}" placeholder="{{localize 'MAPLIB.Browser.Search'}}">
+      <select name="collection">
+        <option value="">{{localize "MAPLIB.Browser.AllCollections"}}</option>
+        {{#each collectionOptions}}
+          <option value="{{value}}" {{#if (eq value ../filter.collection)}}selected{{/if}}>{{label}}</option>
+        {{/each}}
+      </select>
       <select name="tag">
         <option value="">{{localize "MAPLIB.Browser.AllTags"}}</option>
         {{#each allTags}}<option value="{{this}}" {{#if (eq this ../filter.tag)}}selected{{/if}}>{{this}}</option>{{/each}}
@@ -26,39 +32,55 @@
     </p>
 
     <div class="ml-list">
-      {{#each maps}}
-        <article class="ml-card" data-search="{{search}}" data-tags="{{#each tags}}{{this}}|{{/each}}">
-          <div class="ml-thumb">
-            {{#if thumb}}<img src="{{thumb}}" alt="" loading="lazy">{{else}}<i class="fa-solid fa-map"></i>{{/if}}
-          </div>
-          <div class="ml-info">
-            <h3>{{title}} {{#if loose}}<span class="ml-badge">{{localize "MAPLIB.Browser.Loose"}}</span>{{/if}}</h3>
-            {{#if tags.length}}<div class="ml-tags">{{#each tags}}<span>{{this}}</span>{{/each}}</div>{{/if}}
-            {{#if notes}}<p class="ml-notes">{{notes}}</p>{{/if}}
-            <div class="ml-slots">
-              {{#each slots}}
-                <div class="ml-slot {{#unless entry}}empty{{/unless}}">
-                  <div class="ml-slot-label">{{label}}</div>
-                  {{#if entry}}
-                    <div class="ml-slot-meta" data-tooltip="{{updated}}">v{{entry.version}} {{#if entry.size}}· {{entry.size}}{{/if}}</div>
-                    <div class="ml-slot-actions">
-                      <button type="button" data-action="import" data-entry-id="{{entry.id}}">
-                        <i class="fa-solid fa-download"></i> {{localize "MAPLIB.Browser.Import"}}
-                      </button>
-                      <button type="button" class="icon" data-action="delete" data-entry-id="{{entry.id}}"
-                              data-tooltip="{{localize 'MAPLIB.Browser.Delete'}}"><i class="fa-solid fa-trash"></i></button>
-                    </div>
-                  {{else}}
-                    <div class="ml-slot-meta">—</div>
-                  {{/if}}
+      {{#each groups}}
+        <section class="ml-group {{#if collapsed}}collapsed{{/if}} {{#if none}}none{{/if}}" data-collection="{{key}}">
+          <h2 class="ml-group-header" data-action="toggleGroup">
+            <i class="ml-chevron fa-solid fa-chevron-down"></i>
+            <i class="fa-solid {{#if none}}fa-folder-minus{{else}}fa-folder-open{{/if}}"></i>
+            <span class="ml-group-name">{{name}}</span>
+            <span class="ml-group-count">{{maps.length}}</span>
+          </h2>
+          <div class="ml-group-body">
+            {{#each maps}}
+              <article class="ml-card" data-search="{{search}}" data-tags="{{#each tags}}{{this}}|{{/each}}">
+                <div class="ml-thumb">
+                  {{#if thumb}}<img src="{{thumb}}" alt="" loading="lazy">{{else}}<i class="fa-solid fa-map"></i>{{/if}}
                 </div>
-              {{/each}}
-            </div>
+                <div class="ml-info">
+                  <h3>
+                    <span>{{title}}</span>
+                    {{#if loose}}<span class="ml-badge">{{localize "MAPLIB.Browser.Loose"}}</span>{{/if}}
+                    <button type="button" class="ml-edit" data-action="edit" data-map-id="{{mapId}}"
+                            data-tooltip="{{localize 'MAPLIB.Browser.Edit'}}"><i class="fa-solid fa-pen"></i></button>
+                  </h3>
+                  {{#if tags.length}}<div class="ml-tags">{{#each tags}}<span>{{this}}</span>{{/each}}</div>{{/if}}
+                  {{#if notes}}<p class="ml-notes">{{notes}}</p>{{/if}}
+                  <div class="ml-slots">
+                    {{#each slots}}
+                      <div class="ml-slot {{#unless entry}}empty{{/unless}}">
+                        <div class="ml-slot-label">{{label}}</div>
+                        {{#if entry}}
+                          <div class="ml-slot-meta" data-tooltip="{{updated}}">v{{entry.version}} {{#if entry.size}}· {{entry.size}}{{/if}}</div>
+                          <div class="ml-slot-actions">
+                            <button type="button" data-action="import" data-entry-id="{{entry.id}}">
+                              <i class="fa-solid fa-download"></i> {{localize "MAPLIB.Browser.Import"}}
+                            </button>
+                            <button type="button" class="icon" data-action="delete" data-entry-id="{{entry.id}}"
+                                    data-tooltip="{{localize 'MAPLIB.Browser.Delete'}}"><i class="fa-solid fa-trash"></i></button>
+                          </div>
+                        {{else}}
+                          <div class="ml-slot-meta">—</div>
+                        {{/if}}
+                      </div>
+                    {{/each}}
+                  </div>
+                </div>
+              </article>
+            {{/each}}
           </div>
-        </article>
-      {{else}}
-        <p class="ml-empty">{{localize "MAPLIB.Browser.Empty"}}</p>
+        </section>
       {{/each}}
+      {{#if empty}}<p class="ml-empty">{{localize "MAPLIB.Browser.Empty"}}</p>{{/if}}
     </div>
   {{/if}}
 </section>

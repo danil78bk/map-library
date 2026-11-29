@@ -21,6 +21,9 @@
       "Open": "Open library",
       "Search": "Search title, tags, notes…",
       "AllTags": "All tags",
+      "AllCollections": "All folders",
+      "NoCollection": "No folder",
+      "Edit": "Edit title, folder, tags",
       "SaveCurrent": "Save current",
       "SaveCurrentHint": "Save the currently viewed scene to the library",
       "Refresh": "Refresh",
@@ -47,6 +50,8 @@
       "NewMap": "➕ New map",
       "Title": "Map title",
       "Variant": "Variant",
+      "Collection": "Folder (one-shot)",
+      "CollectionPlaceholder": "e.g. Curse of the Lighthouse",
       "Tags": "Tags (comma separated)",
       "TagsPlaceholder": "forest, road, night",
       "Notes": "Notes",
@@ -54,6 +59,10 @@
       "Button": "Save",
       "Progress": "Saving \"{title}\" ({variant})…",
       "Done": "\"{title}\" ({variant}) saved to the library."
+    },
+    "Edit": {
+      "WindowTitle": "Map: {title}",
+      "Done": "Map \"{title}\" updated."
     },
     "Import": {
       "ExistsTitle": "Scene already in world",

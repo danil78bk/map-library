@@ -5,7 +5,10 @@
       "merged": "Merged",
       "ready": "Play-ready"
     },
-    "Common": { "Select": "Select", "Cancel": "Cancel" },
+    "Common": {
+      "Select": "Select",
+      "Cancel": "Cancel"
+    },
     "Settings": {
       "WorldFolder": {
         "Name": "Folder for imported maps",
@@ -14,6 +17,10 @@
       "MakeThumbs": {
         "Name": "Create thumbnails on save",
         "Hint": "A small thumbnail is stored inside the library entry and does not depend on world files."
+      },
+      "NexusHotkeys": {
+        "Name": "FA Nexus hotkeys: S to save",
+        "Hint": "While an FA Nexus editor is open (textures, paths, buildings): S saves the result (Commit), G toggles grid snap (G + wheel for grid density, Shift+G for wall snap). Nexus keys also work on non-Latin keyboard layouts. Turn off to restore Nexus's own keys: Ctrl+S to save, S for grid snap."
       }
     },
     "Browser": {
@@ -51,7 +58,9 @@
       "DeleteMove": "Folder \"{name}\" contains maps or subfolders ({count}). They will move to \"{parent}\". Delete the folder?",
       "TooDeep": "Nested too deep: Foundry allows at most {max} folder levels, and the last level is used by map folders."
     },
-    "Context": { "Save": "Save to Map Library" },
+    "Context": {
+      "Save": "Save to Map Library"
+    },
     "ChoosePack": {
       "Title": "Library storage",
       "Hint": "Choose the Scene compendium that stores the library (for example a Forge shared compendium)."
@@ -98,6 +107,9 @@
     },
     "Warn": {
       "NoPack": "No Scene compendium found for the library. Create a shared compendium and enable its module in this world."
+    },
+    "NexusHotkeys": {
+      "NothingToCommit": "Nothing to save yet: paint something first."
     }
   }
 }

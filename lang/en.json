@@ -21,6 +21,10 @@
       "NexusHotkeys": {
         "Name": "FA Nexus hotkeys: S to save",
         "Hint": "While an FA Nexus editor is open (textures, paths, buildings): S saves the result (Commit), G toggles grid snap (G + wheel for grid density, Shift+G for wall snap). Nexus keys also work on non-Latin keyboard layouts. Turn off to restore Nexus's own keys: Ctrl+S to save, S for grid snap."
+      },
+      "ThinTileFrame": {
+        "Name": "Thin tile frame",
+        "Hint": "The selected tile's frame is drawn as a thin line just outside its edge, with smaller, semi-transparent handles, so the asset's edge and its joins with neighbours stay visible. To hide the frame completely for a moment, hold the \"Hide tile frame\" key (B by default, change it in Configure Controls)."
       }
     },
     "Browser": {
@@ -110,6 +114,12 @@
     },
     "NexusHotkeys": {
       "NothingToCommit": "Nothing to save yet: paint something first."
+    },
+    "Keybindings": {
+      "HideTileFrame": {
+        "Name": "Hide tile frame",
+        "Hint": "While held, the frame and handles of selected tiles are hidden, including while dragging."
+      }
     }
   }
 }

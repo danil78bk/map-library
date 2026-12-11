@@ -1,6 +1,7 @@
 import { MODULE_ID, saveSceneDialog, importFromLibrary, ensureLibraryPack } from "./library.js";
 import { MapLibraryBrowser } from "./browser.js";
 import { registerNexusHotkeysSetting, initNexusHotkeys } from "./nexus-hotkeys.js";
+import { registerTileFrame, initTileFrame } from "./tile-frame.js";
 
 let browser = null;
 function openBrowser() {
@@ -39,6 +40,9 @@ Hooks.once("init", () => {
   // Галочка «подменять клавиши в редакторах FA Nexus» (своя у каждого пользователя).
   registerNexusHotkeysSetting();
 
+  // Тонкая рамка выделенного тайла и клавиша, скрывающая её.
+  registerTileFrame();
+
   game.settings.registerMenu(MODULE_ID, "browserMenu", {
     name: "MAPLIB.Browser.Title",
     label: "MAPLIB.Browser.Open",
@@ -52,6 +56,7 @@ Hooks.once("init", () => {
 
 Hooks.once("ready", () => {
   initNexusHotkeys();
+  initTileFrame();
   game.modules.get(MODULE_ID).api = {
     open: openBrowser,
     saveScene: (scene = canvas.scene) => saveSceneDialog(scene),

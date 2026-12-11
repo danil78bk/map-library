@@ -25,6 +25,10 @@
       "ThinTileFrame": {
         "Name": "Thin tile frame",
         "Hint": "The selected tile's frame is drawn as a thin line just outside its edge, with smaller, semi-transparent handles, so the asset's edge and its joins with neighbours stay visible. To hide the frame completely for a moment, hold the \"Hide tile frame\" key (B by default, change it in Configure Controls)."
+      },
+      "NexusDoorElevation": {
+        "Name": "FA Nexus building doors at building height",
+        "Hint": "Doors created by Building Tools are drawn at their building tile's elevation instead of the top of the scene level, so stairs or roofs above the building cover the door like they cover the walls. A bottom set on the door with Wall Height takes precedence. Display only, for all players."
       }
     },
     "Browser": {

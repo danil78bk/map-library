@@ -2,6 +2,7 @@ import { MODULE_ID, saveSceneDialog, importFromLibrary, ensureLibraryPack } from
 import { MapLibraryBrowser } from "./browser.js";
 import { registerNexusHotkeysSetting, initNexusHotkeys } from "./nexus-hotkeys.js";
 import { registerTileFrame, initTileFrame } from "./tile-frame.js";
+import { registerDoorElevation, initDoorElevation } from "./door-elevation.js";
 
 let browser = null;
 function openBrowser() {
@@ -43,6 +44,9 @@ Hooks.once("init", () => {
   // Тонкая рамка выделенного тайла и клавиша, скрывающая её.
   registerTileFrame();
 
+  // Двери зданий FA Nexus рисуются на высоте своего здания.
+  registerDoorElevation();
+
   game.settings.registerMenu(MODULE_ID, "browserMenu", {
     name: "MAPLIB.Browser.Title",
     label: "MAPLIB.Browser.Open",
@@ -57,6 +61,7 @@ Hooks.once("init", () => {
 Hooks.once("ready", () => {
   initNexusHotkeys();
   initTileFrame();
+  initDoorElevation();
   game.modules.get(MODULE_ID).api = {
     open: openBrowser,
     saveScene: (scene = canvas.scene) => saveSceneDialog(scene),

@@ -2,7 +2,7 @@
   "id": "map-library",
   "title": "Map Library",
   "description": "Общая библиотека карт между мирами: исходник, объединённая и игровая версия каждой карты.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "authors": [{ "name": "Danil" }],
   "compatibility": {
     "minimum": "13",
@@ -16,5 +16,5 @@
   ],
   "url": "https://github.com/danil78bk/map-library",
   "manifest": "https://github.com/danil78bk/map-library/releases/latest/download/module.json",
-  "download": "https://github.com/danil78bk/map-library/releases/download/v0.5.0/module.zip"
+  "download": "https://github.com/danil78bk/map-library/releases/download/v0.6.0/module.zip"
 }

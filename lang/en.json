@@ -29,6 +29,10 @@
       "NexusDoorElevation": {
         "Name": "FA Nexus building doors at building height",
         "Hint": "Doors created by Building Tools are drawn at their building tile's elevation instead of the top of the scene level, so stairs or roofs above the building cover the door like they cover the walls. A bottom set on the door with Wall Height takes precedence. Display only, for all players."
+      },
+      "ForgeFlattenFix": {
+        "Name": "Fix FA Nexus flatten links on The Forge",
+        "Hint": "When a GM logged into The Forge with their own account flattens assets into the server owner's shared folder, FA Nexus writes that GM's account ID into the tile link and the picture fails to load. The module checks new flattened tiles and, if the file exists at the same path in the server owner's assets, points the link there. Working links are left alone."
       }
     },
     "Browser": {
@@ -124,6 +128,9 @@
         "Name": "Hide tile frame",
         "Hint": "While held, the frame and handles of selected tiles are hidden, including while dragging."
       }
+    },
+    "ForgeFlattenFix": {
+      "Fixed": "Flattened picture link fixed: the file is in the server owner's assets."
     }
   }
 }

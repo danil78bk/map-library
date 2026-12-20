@@ -3,6 +3,7 @@ import { MapLibraryBrowser } from "./browser.js";
 import { registerNexusHotkeysSetting, initNexusHotkeys } from "./nexus-hotkeys.js";
 import { registerTileFrame, initTileFrame } from "./tile-frame.js";
 import { registerDoorElevation, initDoorElevation } from "./door-elevation.js";
+import { registerForgeFlattenFix, initForgeFlattenFix } from "./forge-flatten-fix.js";
 
 let browser = null;
 function openBrowser() {
@@ -46,6 +47,7 @@ Hooks.once("init", () => {
 
   // Двери зданий FA Nexus рисуются на высоте своего здания.
   registerDoorElevation();
+  registerForgeFlattenFix();
 
   game.settings.registerMenu(MODULE_ID, "browserMenu", {
     name: "MAPLIB.Browser.Title",
@@ -62,6 +64,7 @@ Hooks.once("ready", () => {
   initNexusHotkeys();
   initTileFrame();
   initDoorElevation();
+  initForgeFlattenFix();
   game.modules.get(MODULE_ID).api = {
     open: openBrowser,
     saveScene: (scene = canvas.scene) => saveSceneDialog(scene),
